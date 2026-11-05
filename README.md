@@ -1,4 +1,4 @@
-# City Climate Compass
+# EuroCast
 
 A full-stack web application that helps leisure travellers compare expected weather in 15 major European cities. It integrates the machine-learning models created for COS30049 Assignment 2 with a React interface, a FastAPI REST API, interactive D3 visualisations and a D3 geographic map.
 
