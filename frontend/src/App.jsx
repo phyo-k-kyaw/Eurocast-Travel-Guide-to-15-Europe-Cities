@@ -3,7 +3,7 @@ import ClimateCharts from "./components/ClimateCharts";
 import CountryPortrait from "./components/CountryPortrait";
 import EuropeMap from "./components/EuropeMap";
 import { CITY_META, CITY_NAMES, capitalLabel } from "./data/countries";
-import { getCities, getClimateHistory, getEuropeGeoJson, getLiveWeather, getPrediction } from "./lib/api";
+import { getCities, getCityHistory, getClimateHistory, getEuropeGeoJson, getLiveWeather, getPrediction } from "./lib/api";
 import useCountryImage from "./lib/useCountryImage";
 import "./styles.css";
 
@@ -23,6 +23,7 @@ export default function App() {
   const [selection, setSelection] = useState({ city: "", month: String(new Date().getMonth() + 1) });
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
+  const [cityHistory, setCityHistory] = useState([]);
   const [liveWeather, setLiveWeather] = useState(null);
   const [liveWeatherError, setLiveWeatherError] = useState("");
   const [geoJson, setGeoJson] = useState(null);
@@ -78,12 +79,14 @@ export default function App() {
     setLoading(true);
     try {
       const request = { city, month: Number(month), include_history: true };
-      const [prediction, climate] = await Promise.all([
+      const [prediction, climate, cityClimate] = await Promise.all([
         getPrediction(request),
         getClimateHistory(request.city, request.month),
+        getCityHistory(request.city),
       ]);
       setResult(prediction);
       setHistory(climate.history);
+      setCityHistory(cityClimate.history);
       // A live-service outage must not hide the Assignment 2 model result.
       try {
         setLiveWeather(await getLiveWeather(city));
@@ -96,6 +99,7 @@ export default function App() {
       setError(err.message);
       setResult(null);
       setHistory([]);
+      setCityHistory([]);
       setLiveWeather(null);
       setLiveWeatherError("");
     } finally {
@@ -206,7 +210,6 @@ export default function App() {
                 loading={portrait.loading}
                 failed={portrait.failed}
               />
-              <p className="hero-caption"><span>01</span> The portrait changes with every destination you choose.</p>
             </div>
           </div>
         </section>
@@ -453,8 +456,8 @@ export default function App() {
               </p>
             </div>
           </header>
-          {history.length ? (
-            <ClimateCharts history={history} />
+          {cityHistory.length ? (
+            <ClimateCharts cityHistory={cityHistory} city={result?.city} month={result?.month} />
           ) : (
             <p className="charts-empty">Choose a destination to draw the historical charts.</p>
           )}

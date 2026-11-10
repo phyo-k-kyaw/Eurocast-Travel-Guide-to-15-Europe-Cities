@@ -32,6 +32,9 @@ export const getPrediction = (selection) => request({ url: "/predictions", metho
 /** Retrieve every recorded year for the selected city and month. */
 export const getClimateHistory = (city, month) => request({ url: `/climate/${encodeURIComponent(city)}/${month}` });
 
+/** Retrieve all months of 2016–2025 for one city (heatmap and HCI line chart). */
+export const getCityHistory = (city) => request({ url: `/climate/${encodeURIComponent(city)}` });
+
 /** Retrieve current measured/forecast conditions proxied by FastAPI from Open-Meteo. */
 export const getLiveWeather = (city) => request({ url: `/live-weather/${encodeURIComponent(city)}` });
 

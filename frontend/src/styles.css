@@ -264,16 +264,24 @@ main { padding-top: 80px; }
 }
 
 /* ------------------------------------------------------------- portrait */
-.hero-visual { position: relative; }
-.hero-visual::before {
+/* Keep the photo a comfortable size and centred in its column,
+   leaving room for the offset outline inside the page margin. */
+.hero-visual { position: relative; width: 100%; max-width: 420px; justify-self: center; padding: 0 12px 0 0; }
+.portrait { position: relative; margin: 0; }
+/* Decorative outline: sized to the photo frame only (same width and aspect ratio),
+   offset down-right, so it never wraps around the caption text below the photo. */
+.portrait::before {
   content: "";
   position: absolute;
-  inset: 22px -18px -18px 22px;
+  top: 12px;
+  left: 12px;
+  width: 100%;
+  aspect-ratio: 4 / 5;
   border: 1px solid rgba(185, 107, 138, 0.45);
   border-radius: 210px 210px 26px 26px;
   z-index: -1;
+  pointer-events: none;
 }
-.portrait { position: relative; margin: 0; }
 
 .portrait-frame {
   position: relative;
@@ -281,7 +289,21 @@ main { padding-top: 80px; }
   overflow: hidden; 
   border-radius: 210px 210px 26px 26px;
   background: var(--accent-wash);
-  box-shadow: 0 44px 80px -54px rgba(38, 38, 38, 0.55);
+  /* Layered shadow: a tight contact shadow plus a wide soft one, so the photo
+     appears raised above the outline frame behind it. */
+  box-shadow:
+    0 2px 6px rgba(38, 38, 38, 0.10),
+    0 18px 36px -12px rgba(38, 38, 38, 0.35),
+    0 50px 90px -40px rgba(120, 60, 85, 0.45);
+  transition: transform 1s var(--ease), box-shadow 1s var(--ease);
+}
+/* Lift the card slightly further on hover. */
+.portrait:hover .portrait-frame {
+  transform: translateY(-6px);
+  box-shadow:
+    0 4px 10px rgba(38, 38, 38, 0.12),
+    0 26px 48px -14px rgba(38, 38, 38, 0.40),
+    0 64px 110px -44px rgba(120, 60, 85, 0.50);
 }
 
 .portrait-image {
@@ -374,17 +396,27 @@ main { padding-top: 80px; }
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: baseline;
   gap: 8px 16px;
-  margin-top: 16px;
+  margin-top: 24px;
   font-size: 0.64rem;
   line-height: 1.55;
   color: var(--muted);
+}
+/* City description: larger and darker than the image credit beside it. */
+.portrait-credit > span {
+  flex: 1 1 260px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
 }
 .portrait-credit a { text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .hero-caption {
   display: flex;
   gap: 10px;
-  margin: 18px 0 0;
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
   font-size: 0.66rem;
   line-height: 1.5;
   color: var(--muted);
@@ -989,7 +1021,76 @@ select:disabled { opacity: 0.6; cursor: wait; }
   transition: box-shadow 0.6s var(--ease);
 }
 .chart-card:hover { box-shadow: 0 30px 50px -46px rgba(38, 38, 38, 0.55); }
-.chart-card-head { margin-bottom: 4px; }
+.chart-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 8px;
+}
+.chart-card-head > div { flex: 1 1 260px; min-width: 0; }
+/* Wide cards (heatmap, HCI chart) span both grid columns. */
+.chart-card--wide { grid-column: 1 / -1; }
+.chart-inline-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chart-inline-filter select {
+  width: auto;
+  min-width: 110px;
+  height: 34px;
+  padding: 0 28px 0 12px;
+  font-size: 0.7rem;
+  border-radius: 999px;
+}
+/* Heatmap */
+.chart .heat-cell { stroke: transparent; stroke-width: 2; transition: stroke 0.2s; }
+.chart .heat-cell:hover { stroke: rgba(38, 38, 38, 0.55); }
+.chart .heat-cell.is-pinned { stroke: #262626; }
+.chart .heat-label { font-family: "League Spartan", sans-serif; font-size: 10px; font-weight: 500; }
+.chart .heat-selected { fill: none; stroke: #262626; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.chart .heatmap-legend .tick text { font-size: 9px; }
+/* HCI chart */
+.chart .hci-month-marker { stroke: #262626; stroke-opacity: 0.35; stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .hci-point.is-pinned { stroke: #262626; stroke-width: 3; }
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 0 2px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.64rem;
+  color: var(--muted);
+}
+.chart-legend li { display: flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 14px; height: 10px; border-radius: 3px; border: 1px solid rgba(38, 38, 38, 0.08); }
+.legend-line { width: 22px; height: 0; border-top: 2.5px solid #b96b8a; }
+.legend-line--year { border-top-color: #b96b8a; }
+.legend-line--avg { border-top: 2px dashed #8f7d74; }
+.legend-line--avg-solid { border-top: 2px solid #8f7d74; }
+.legend-line--faint { border-top: 1.5px solid rgba(185, 107, 138, 0.35); }
+.legend-line--marker { border-top: 1px dashed rgba(38, 38, 38, 0.5); }
+/* Rainfall chart */
+.chart .rain-bar.is-pinned { stroke: #262626; stroke-width: 2; }
+.chart .rain-whisker line { stroke: rgba(38, 38, 38, 0.5); stroke-width: 1.3; }
+.chart .rain-average-tick { stroke: #8f7d74; stroke-width: 2; stroke-dasharray: 4 3; }
+.legend-swatch--rain { background: #e4a4bd; }
+.legend-swatch--selected { background: #b96b8a; }
+.legend-line--whisker { width: 0; height: 12px; border-top: 0; border-left: 1.5px solid rgba(38, 38, 38, 0.5); }
+/* Humidity chart */
+.chart .month-guide { stroke: rgba(38, 38, 38, 0.18); stroke-width: 1; stroke-dasharray: 2 4; }
+.chart .month-guide.is-selected { stroke: rgba(38, 38, 38, 0.55); stroke-dasharray: 3 3; }
+.chart .humidity-area { fill: rgba(79, 134, 160, 0.14); }
+.legend-line--humidity { border-top: 2.5px solid #4f86a0; }
+.legend-line--humidity-faint { border-top: 1.5px solid rgba(79, 134, 160, 0.35); }
+
 .chart-card h3 { margin: 0 0 3px; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; }
 .chart-card-head p { margin: 0; font-size: 0.64rem; line-height: 1.5; color: var(--muted); }
 .chart { position: relative; min-height: 270px; }
@@ -1012,6 +1113,7 @@ select:disabled { opacity: 0.6; cursor: wait; }
   box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.5);
   transition: opacity 0.2s var(--ease);
 }
+.tooltip.is-pinned { outline: 2px solid var(--accent); }
 .charts-empty { margin: 0; font-size: 0.8rem; color: var(--muted); }
 
 /* ------------------------------------------------------------ method */
@@ -1109,9 +1211,9 @@ select:disabled { opacity: 0.6; cursor: wait; }
   .nav-links { display: none; }
   .hero-grid { grid-template-columns: 1fr; gap: 48px; }
   .hero h1 { max-width: 12ch; }
-  .hero-visual { width: 100%; max-width: 460px; }
+  .hero-visual { width: 100%; max-width: 460px; margin-inline: auto; }
   .portrait-frame { aspect-ratio: 3 / 4; }
-  .hero-visual::before { border-radius: 180px 180px 24px 24px; }
+  .portrait::before { aspect-ratio: 3 / 4; border-radius: 180px 180px 24px 24px; }
   .section-head-row { align-items: flex-start; }
   .planner-grid { grid-template-columns: 1fr; }
   .insight-grid { grid-template-columns: 1fr; }
@@ -1125,7 +1227,7 @@ select:disabled { opacity: 0.6; cursor: wait; }
   .hero-actions .btn { flex: 1; min-width: 150px; }
   .hero-stats { grid-template-columns: 1fr 1fr; gap: 18px 12px; }
   .portrait-frame { border-radius: 150px 150px 20px 20px; }
-  .hero-visual::before { border-radius: 150px 150px 20px 20px; }
+  .portrait::before { top: 12px; left: 12px; border-radius: 150px 150px 20px 20px; }
   .portrait-caption { padding: 18px; }
   .portrait-flag { width: 38px; }
   .map-aside { grid-template-columns: 1fr; }

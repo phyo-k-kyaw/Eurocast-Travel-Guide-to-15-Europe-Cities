@@ -226,6 +226,35 @@ def list_cities() -> dict[str, list[str]]:
         raise api_error(str(exc)) from exc
 
 
+# Columns needed by the full-year charts (heatmap and HCI line); keeps the payload small.
+CITY_HISTORY_COLUMNS = [
+    "year", "month", "temp_mean_c", "temp_max_avg_c", "temp_min_avg_c",
+    "temp_mean_anomaly", "precip_total_mm", "rainy_days", "heavy_rain_days",
+    "humidity_mean_pct", "dewpoint_mean_c", "hci_mean",
+]
+
+
+@app.get("/api/climate/{city}")
+def city_climate(city: str) -> dict[str, Any]:
+    """GET every month of 2016-2025 for one city (used by the heatmap and HCI chart)."""
+    try:
+        frame = get_data()
+    except (FileNotFoundError, ValueError, pd.errors.ParserError) as exc:
+        raise api_error(str(exc)) from exc
+
+    records = frame[frame["city"].str.casefold() == city.strip().casefold()]
+    if records.empty:
+        cities = ", ".join(sorted(frame["city"].unique()))
+        raise api_error(f"No data for {city}. Choose one of: {cities}", status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+    rows = records.sort_values(["year", "month"])[CITY_HISTORY_COLUMNS].round(2)
+    return {
+        "city": records.iloc[0]["city"],
+        "years": sorted(int(year) for year in rows["year"].unique()),
+        "history": rows.to_dict(orient="records"),
+    }
+
+
 @app.get("/api/climate/{city}/{month}")
 def climate(city: str, month: int) -> dict[str, Any]:
     """GET historical observations and averages for charts and tooltips."""
