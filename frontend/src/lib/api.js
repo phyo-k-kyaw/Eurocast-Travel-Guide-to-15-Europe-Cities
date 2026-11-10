@@ -29,7 +29,10 @@ export const getCities = () => request({ url: "/cities" });
 /** Submit a city-month selection for live model prediction. */
 export const getPrediction = (selection) => request({ url: "/predictions", method: "POST", data: selection });
 
-/** Retrieve every recorded year for the selected city and month. */
+/**
+ * Retrieve every recorded year for the selected city and month.
+ * NOTE (to decide later): still called by App.jsx, but its data is no longer displayed.
+ */
 export const getClimateHistory = (city, month) => request({ url: `/climate/${encodeURIComponent(city)}/${month}` });
 
 /** Retrieve all months of 2016–2025 for one city (heatmap and HCI line chart). */
@@ -45,25 +48,4 @@ export const getLiveWeather = (city) => request({ url: `/live-weather/${encodeUR
 export async function getEuropeGeoJson() {
   const response = await assetClient.get("data/filtered_europe_cities_countries_4326.geojson");
   return response.data;
-}
-
-/** Request a larger rendition than Wikipedia's 320px default thumbnail. */
-function resizeWikimediaImage(url, width = 1600) {
-  if (!url) return "";
-  return url.replace(/\/(\d+)px-/, `/${width}px-`);
-}
-
-/**
- * Load the lead photograph for a destination from the Wikipedia REST API.
- * No API key is required and the endpoint allows browser CORS requests.
- */
-export async function getCountryImage(title) {
-  const response = await wikiClient.get(`/page/summary/${encodeURIComponent(title)}`);
-  const data = response.data;
-  const source = data.originalimage?.source ?? data.thumbnail?.source ?? "";
-  return {
-    image: resizeWikimediaImage(source),
-    description: data.description ?? "",
-    page: data.content_urls?.desktop?.page ?? "https://commons.wikimedia.org",
-  };
 }

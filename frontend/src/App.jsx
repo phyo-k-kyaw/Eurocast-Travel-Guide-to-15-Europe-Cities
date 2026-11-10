@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import ClimateCharts from "./components/ClimateCharts";
 import CountryPortrait from "./components/CountryPortrait";
-import EuropeMap from "./components/EuropeMap";
-import { CITY_META, CITY_NAMES, capitalLabel } from "./data/countries";
-import { getCities, getCityHistory, getClimateHistory, getEuropeGeoJson, getLiveWeather, getPrediction } from "./lib/api";
+import ExplorePage from "./components/ExplorePage";
+import { CITY_META, CITY_NAMES } from "./data/countries";
+import { getCities, getCityHistory, getClimateHistory, getEuropeGeoJson, getPrediction } from "./lib/api";
+import useLiveWeather from "./lib/useLiveWeather";
+import Briefing from "./components/Briefing";
+import LiveConditions from "./components/LiveConditions";
 import useCountryImage from "./lib/useCountryImage";
 import "./styles.css";
 
 const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** Convert backend labels into an accessible colour class. */
-function labelClass(label) {
-  return String(label ?? "").toLowerCase().replaceAll(" ", "-");
-}
+
+/** Simple hash routing: "#/explore" is the Explore page; anything else is the home page. */
+const routeFromHash = () => (window.location.hash.startsWith("#/explore") ? "explore" : "home");
 
 function monthName(value) {
   return months[Number(value) - 1] ?? "";
@@ -24,14 +25,33 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
   const [cityHistory, setCityHistory] = useState([]);
-  const [liveWeather, setLiveWeather] = useState(null);
-  const [liveWeatherError, setLiveWeatherError] = useState("");
   const [geoJson, setGeoJson] = useState(null);
   const [mapError, setMapError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [scrolled, setScrolled] = useState(false);
   const started = useRef(false);
+  const resultsRef = useRef(null);
+  const scrollToResults = useRef(false);
+  // Live Open-Meteo conditions for the city in the current briefing; polls by itself.
+  const live = useLiveWeather(result?.city);
+  const [route, setRoute] = useState(routeFromHash);
+
+  // Switch page on hash changes; plain section hashes (e.g. #plan) scroll on the home page.
+  useEffect(() => {
+    const onHash = () => {
+      const next = routeFromHash();
+      setRoute(next);
+      const id = window.location.hash.slice(1);
+      requestAnimationFrame(() => {
+        const target = next === "home" && id && !id.startsWith("/") ? document.getElementById(id) : null;
+        if (target) target.scrollIntoView({ behavior: "smooth" });
+        else window.scrollTo({ top: 0 });
+      });
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   // Load valid city choices from the same CSV-backed endpoint used by prediction.
   useEffect(() => {
@@ -81,27 +101,19 @@ export default function App() {
       const request = { city, month: Number(month), include_history: true };
       const [prediction, climate, cityClimate] = await Promise.all([
         getPrediction(request),
+        // NOTE (to decide later): this result (`history`) is no longer shown anywhere —
+        // the charts use getCityHistory below. Remove this call, or use its data.
         getClimateHistory(request.city, request.month),
         getCityHistory(request.city),
       ]);
       setResult(prediction);
       setHistory(climate.history);
       setCityHistory(cityClimate.history);
-      // A live-service outage must not hide the Assignment 2 model result.
-      try {
-        setLiveWeather(await getLiveWeather(city));
-        setLiveWeatherError("");
-      } catch (liveError) {
-        setLiveWeather(null);
-        setLiveWeatherError(liveError.message);
-      }
     } catch (err) {
       setError(err.message);
       setResult(null);
       setHistory([]);
       setCityHistory([]);
-      setLiveWeather(null);
-      setLiveWeatherError("");
     } finally {
       setLoading(false);
     }
@@ -133,7 +145,7 @@ export default function App() {
     );
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, [result, geoJson]);
+  }, [result, geoJson, route]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -143,15 +155,28 @@ export default function App() {
   }, []);
 
   const portrait = useCountryImage(selection.city || "Amsterdam");
-  const selectedMeta = CITY_META[selection.city] ?? null;
-  const average = result?.historical_average;
 
   function submit(event) {
     event.preventDefault();
     if (!selection.city) return setError("Please select a city.");
     const month = Number(selection.month);
     if (!Number.isInteger(month) || month < 1 || month > 12) return setError("Please choose a month.");
+    scrollToResults.current = true;
     runPrediction(selection.city, month);
+  }
+
+  // After "Reveal conditions", bring the briefing into view once it has loaded.
+  useEffect(() => {
+    if (!loading && result && scrollToResults.current) {
+      scrollToResults.current = false;
+      requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }, [loading, result]);
+
+  /** Explore page month picker: keeps the planner in sync and refreshes the prediction. */
+  function changeMonth(month) {
+    setSelection((current) => ({ ...current, month: String(month) }));
+    if (selection.city) runPrediction(selection.city, Number(month));
   }
 
   /** Map selections update the planner and instantly refresh every panel. */
@@ -162,7 +187,7 @@ export default function App() {
 
   return (
     <div className="site">
-      <a className="skip-link" href="#map">Skip to the map</a>
+      <a className="skip-link" href="#plan">Skip to the planner</a>
 
       <header className="nav" data-scrolled={scrolled}>
         <div className="nav-inner">
@@ -171,9 +196,9 @@ export default function App() {
             <span className="brand-text">EuroCast</span>
           </a>
           <nav className="nav-links" aria-label="Page sections">
-            <a href="#map">Map</a>
+            <a href="#top" className={route === "home" ? "is-active" : ""}>Home</a>
             <a href="#plan">Planner</a>
-            <a href="#charts">Charts</a>
+            <a href="#/explore" className={route === "explore" ? "is-active" : ""}>Map &amp; charts</a>
             <a href="#method">Method</a>
           </nav>
           <a className="btn btn-dark btn-sm nav-cta" href="#plan">Plan a trip</a>
@@ -181,6 +206,20 @@ export default function App() {
       </header>
 
       <main id="top">
+        {route === "explore" ? (
+          <ExplorePage
+            geoJson={geoJson}
+            mapError={mapError}
+            selection={selection}
+            portraitImage={portrait.image}
+            result={result}
+            cityHistory={cityHistory}
+            loading={loading}
+            onSelectCity={chooseCity}
+            onMonthChange={changeMonth}
+          />
+        ) : (
+        <>
         <section className="hero">
           <div className="hero-glow" aria-hidden="true" />
           <div className="hero-grid">
@@ -192,7 +231,7 @@ export default function App() {
                 composed into one calm, visual travel briefing.
               </p>
               <div className="hero-actions">
-                <a className="btn btn-accent" href="#map">Explore the map <span aria-hidden="true">↘</span></a>
+                <a className="btn btn-accent" href="#/explore">Explore the map <span aria-hidden="true">↘</span></a>
                 <a className="btn btn-ghost" href="#plan">Build a briefing</a>
               </div>
               <dl className="hero-stats">
@@ -214,87 +253,9 @@ export default function App() {
           </div>
         </section>
 
-        <section id="map" className="section map-section reveal">
-          <header className="section-head">
-            <p className="micro"><span>01</span>The map</p>
-            <div className="section-head-row">
-              <h2 className="section-title">Choose a country.<br /><em>Watch the briefing change.</em></h2>
-              <p className="section-sub">
-                Click a highlighted country or its city marker. Every selection updates the country portrait,
-                the planner and the D3 charts together.
-              </p>
-            </div>
-          </header>
-
-          <div className="map-layout">
-            <div className="map-card">
-              {geoJson ? (
-                <EuropeMap geoJson={geoJson} selectedCity={selection.city} onSelect={chooseCity} />
-              ) : (
-                <div className="map-loading">{mapError || "Drawing the map…"}</div>
-              )}
-              <div className="map-legend">
-                <span><i className="legend-dot legend-selected" />Selected</span>
-                <span><i className="legend-dot" />Destination</span>
-                <span className="map-count">15 countries · Eurostat 1:60M boundaries</span>
-              </div>
-            </div>
-
-            <aside className="map-aside">
-              {selectedMeta && (
-                <>
-                  <div className="country-card">
-                    <div className="country-card-image">
-                      {portrait.image && <img src={portrait.image} alt={`${selectedMeta.country} landscape`} loading="lazy" />}
-                      <span className="country-card-flag">
-                        <img src={`https://flagcdn.com/w40/${selectedMeta.flag}.png`} alt="" loading="lazy" />
-                      </span>
-                    </div>
-                    <div className="country-card-body">
-                      <p className="micro">Selected destination</p>
-                      <h3>{selectedMeta.city}</h3>
-                      <p className="country-name">{selectedMeta.country} · {capitalLabel(selectedMeta)}</p>
-                      <p className="country-note">{selectedMeta.note}</p>
-                      <dl className="country-facts">
-                        <div><dt>Month</dt><dd>{monthName(selection.month)}</dd></div>
-                        <div><dt>History</dt><dd>{result ? `${result.observations} observations` : "2016—2025"}</dd></div>
-                      </dl>
-                    </div>
-                  </div>
-
-                  <div className="city-picker">
-                    <div className="city-picker-head">
-                      <p className="micro">All destinations</p>
-                      <span>{CITY_NAMES.length}</span>
-                    </div>
-                    <div className="city-chips">
-                      {CITY_NAMES.map((city) => {
-                        const meta = CITY_META[city];
-                        const active = city === selection.city;
-                        return (
-                          <button
-                            key={city}
-                            type="button"
-                            className={`city-chip${active ? " is-active" : ""}`}
-                            onClick={() => chooseCity(city)}
-                            aria-pressed={active}
-                          >
-                            <span>{city}</span>
-                            <small>{meta.country}</small>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </>
-              )}
-            </aside>
-          </div>
-        </section>
-
         <section id="plan" className="section plan-section reveal">
           <header className="section-head">
-            <p className="micro"><span>02</span>The briefing</p>
+            <p className="micro"><span>01</span>The briefing</p>
             <div className="section-head-row">
               <h2 className="section-title">Pick a month.<br /><em>Read the season.</em></h2>
               <p className="section-sub">
@@ -369,12 +330,12 @@ export default function App() {
           )}
 
           {result && (
-            <div className="results">
+            <div className="results" ref={resultsRef}>
               <div className="result-heading">
                 <div>
                   <p className="micro">Your climate briefing</p>
                   <h3>{result.city} <em>in {result.month_name}</em></h3>
-                  <p>Based on {result.observations} observations from 2016–2025.</p>
+                  <p>Predictions describe a typical {result.month_name}, based on {result.observations} observations from 2016–2025.</p>
                 </div>
                 {result.model_status !== "loaded" && (
                   <p className="notice">
@@ -384,88 +345,15 @@ export default function App() {
                 )}
               </div>
 
-              <div className="metric-grid">
-                <article className="metric metric-warm">
-                  <span className="metric-label">Expected daily high</span>
-                  <strong>{result.predicted_max_temperature_c}<small>°C</small></strong>
-                  <span className="metric-foot">Regression model</span>
-                </article>
-                <article className={`metric metric-${labelClass(result.suitability)}`}>
-                  <span className="metric-label">Travel suitability</span>
-                  <strong>{result.suitability}</strong>
-                  <span className="metric-foot">Classification model</span>
-                </article>
-                <article className="metric metric-plain">
-                  <span className="metric-label">Climate character</span>
-                  <strong className="metric-text">{result.cluster.name}</strong>
-                  <span className="metric-foot">Cluster model</span>
-                </article>
-                <article className="metric metric-rain">
-                  <span className="metric-label">Typical rainfall</span>
-                  <strong>{average.precip_total_mm}<small>mm</small></strong>
-                  <span className="metric-foot">{average.rainy_days} rainy days</span>
-                </article>
-              </div>
-
-              <div className="insight-grid">
-                <article className="insight-card">
-                  <p className="micro">At a glance</p>
-                  <h3>What this means for your trip</h3>
-                  <p>
-                    The historical monthly average is <b>{average.temp_max_avg_c}°C</b> with <b>{average.humidity_mean_pct}% humidity</b>.
-                    The Holiday Climate Index is <b>{average.hci_mean}/100</b>, where a higher score means more
-                    comfortable sightseeing weather.
-                  </p>
-                  <div className="hci-meter"><span style={{ width: `${Math.min(average.hci_mean, 100)}%` }} /></div>
-                  <div className="hci-labels"><span>0</span><span>Comfort · {average.hci_mean}</span><span>100</span></div>
-                </article>
-
-                <article className="live-card" aria-live="polite">
-                  <div className="live-head">
-                    <p className="micro">Live conditions</p>
-                    <span className="live-dot" aria-hidden="true" />
-                  </div>
-                  {liveWeather ? (
-                    <>
-                      <h3>{liveWeather.city} right now</h3>
-                      <div className="live-grid">
-                        <div><strong>{liveWeather.conditions.temperature_2m}<small>°C</small></strong><span>Temperature</span></div>
-                        <div><strong>{liveWeather.conditions.apparent_temperature}<small>°C</small></strong><span>Feels like</span></div>
-                        <div><strong>{liveWeather.conditions.relative_humidity_2m}<small>%</small></strong><span>Humidity</span></div>
-                        <div><strong>{liveWeather.conditions.wind_speed_10m}<small>km/h</small></strong><span>Wind</span></div>
-                      </div>
-                      <p className="live-source">Open-Meteo · updated {liveWeather.updated_at} · shown separately from the model</p>
-                    </>
-                  ) : (
-                    <p className="live-fallback">{liveWeatherError || "Live weather is loading…"}</p>
-                  )}
-                </article>
-              </div>
+              <Briefing result={result} cityHistory={cityHistory} />
+              <LiveConditions live={live} />
             </div>
-          )}
-        </section>
-
-        <section id="charts" className="section charts-section reveal">
-          <header className="section-head">
-            <p className="micro"><span>03</span>The charts</p>
-            <div className="section-head-row">
-              <h2 className="section-title">Ten years,<br /><em>four ways of seeing.</em></h2>
-              <p className="section-sub">
-                Every chart is drawn with D3 from the same Axios response that powers the briefing.
-                Filter the years, hover for exact values and zoom the temperature line.
-              </p>
-            </div>
-          </header>
-          {cityHistory.length ? (
-            <ClimateCharts cityHistory={cityHistory} city={result?.city} month={result?.month} />
-          ) : (
-            <p className="charts-empty">Choose a destination to draw the historical charts.</p>
           )}
         </section>
 
         <section id="method" className="section method-section reveal">
           <header className="section-head">
-            <p className="micro"><span>04</span>The method</p>
+            <p className="micro"><span>02</span>The method</p>
             <div className="section-head-row">
               <h2 className="section-title">Three models.<br /><em>One point of view.</em></h2>
               <p className="section-sub">
@@ -505,10 +393,11 @@ export default function App() {
           <p className="method-note">
             Country boundaries: Eurostat GISCO CNTR_RG_60M_2024, filtered to the 15 destination countries and
             rendered from <code>frontend/public/data/filtered_europe_cities_countries_4326.geojson</code>.
-            Photography is loaded from the Wikipedia REST API and shown with attribution; no image data is
-            bundled with the models.
+            Destination photos are bundled with the website in <code>frontend/public/images</code>.
           </p>
         </section>
+        </>
+        )}
       </main>
 
       <footer className="footer">
@@ -520,9 +409,9 @@ export default function App() {
           </div>
         </div>
         <div className="footer-links">
-          <a href="#map">Map</a>
+          <a href="#top">Home</a>
           <a href="#plan">Planner</a>
-          <a href="#charts">Charts</a>
+          <a href="#/explore">Map &amp; charts</a>
           <a href="#method">Method</a>
         </div>
         <p className="footer-meta">
