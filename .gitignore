@@ -1,0 +1,21 @@
+# Node / frontend
+node_modules/
+dist/
+.env
+.env.local
+
+# Python / backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Model and data files (copied locally from Assignment 2)
+backend/models/*.joblib
+backend/data/*.csv
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
