@@ -55,7 +55,7 @@ export default function makeHeatmap(selectedMonth) {
       .attr("class", "heat-cell")
       .attr("x", d => x(d.month)).attr("y", d => y(d.year))
       .attr("width", x.bandwidth()).attr("height", y.bandwidth()).attr("rx", 3)
-      .attr("fill", "#f1ece6");
+      .attr("fill", "#e8eef9");
     cells.transition().duration(duration).delay(d => (d.month - 1) * 25).attr("fill", d => tempColour(d.temp_mean_c));
 
     // Print the value inside each cell when there is room; text colour follows cell brightness.
@@ -64,7 +64,7 @@ export default function makeHeatmap(selectedMonth) {
         .attr("class", "heat-label")
         .attr("x", d => x(d.month) + x.bandwidth() / 2).attr("y", d => y(d.year) + y.bandwidth() / 2)
         .attr("dy", "0.35em").attr("text-anchor", "middle")
-        .attr("fill", d => (d3.hsl(tempColour(d.temp_mean_c)).l > 0.62 ? "#262626" : "#ffffff"))
+        .attr("fill", d => (d3.hsl(tempColour(d.temp_mean_c)).l > 0.62 ? "#0d1b3e" : "#ffffff"))
         .text(d => Math.round(d.temp_mean_c));
     }
 

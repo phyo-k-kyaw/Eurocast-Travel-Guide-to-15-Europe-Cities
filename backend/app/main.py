@@ -16,20 +16,18 @@ Routes:
     GET  /api/health                  is the server running?
     GET  /api/cities                  list of the 15 cities
     GET  /api/climate/{city}          all 120 months for one city (charts)
-    GET  /api/climate/{city}/{month}  one month across the years (see note on the route)
     GET  /api/live-weather/{city}     live Open-Meteo conditions
     POST /api/predictions             run the three models for a city + month
-    PUT  /api/selection               validate a city + month selection
+    PUT  /api/selection               validate a city + month before predicting (Planner)
 """
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import data, ml
-from .errors import api_error
 from .live_weather import fetch_live_weather
 from .schemas import PredictionRequest, SelectionUpdate
 
@@ -68,24 +66,6 @@ def city_climate(city: str) -> dict[str, Any]:
     return data.city_history(city)
 
 
-# NOTE (to decide later): the website still calls this route when a prediction runs
-# (`getClimateHistory` in frontend/src/lib/api.js), but its result is no longer shown —
-# the charts now use /api/climate/{city} above. Options: remove this route and the
-# frontend call, or use its data somewhere in the briefing.
-@app.get("/api/climate/{city}/{month}")
-def climate(city: str, month: int) -> dict[str, Any]:
-    """One month across all years for a city (e.g. every July in Rome), plus the average."""
-    if not 1 <= month <= 12:
-        raise api_error("Month must be between 1 and 12.", status.HTTP_422_UNPROCESSABLE_ENTITY)
-    records = data.selected_records(city, month)
-    return {
-        "city": records.iloc[0]["city"],
-        "month": month,
-        "history": records.sort_values("year").to_dict(orient="records"),
-        "average": data.average_features(records),
-    }
-
-
 @app.get("/api/live-weather/{city}")
 async def live_weather(city: str) -> dict[str, Any]:
     """Live Open-Meteo conditions for a city (context only, never a model input)."""
@@ -99,10 +79,22 @@ def create_prediction(request: PredictionRequest) -> dict[str, Any]:
     return ml.predict(request.city, request.month)
 
 
-# NOTE (to decide later): the website does not call this PUT route yet.
-# It is kept to show a second HTTP method; it validates a selection and stores nothing.
+# The Planner calls this first when the user presses "Reveal conditions".
+# PUT fits because sending the same selection again gives the same result (idempotent),
+# and nothing is stored on the server. Only if this succeeds does the website POST /api/predictions.
 @app.put("/api/selection")
 def update_selection(selection: SelectionUpdate) -> dict[str, Any]:
-    """Check that a city + month selection is valid and echo it back."""
-    data.selected_records(selection.city, selection.month)  # raises a 422 if the city is unknown
-    return {"message": "Selection is valid and ready to use.", **selection.model_dump()}
+    """Validate a city + month selection and return it in its official form.
+
+    Step 1 (automatic): Pydantic checks the body — city 2–60 characters, month 1–12 — else 422.
+    Step 2: the city must exist in the dataset — else 422 listing the valid cities.
+    Step 3: return the cleaned selection (correct city spelling) plus how many years of data back it.
+    """
+    records = data.selected_records(selection.city, selection.month)
+    return {
+        "message": "Selection is valid and ready to use.",
+        "city": records.iloc[0]["city"],          # official spelling, e.g. "rome" -> "Rome"
+        "month": selection.month,
+        "observations": len(records),             # years of data for this city-month
+        "preferred_units": selection.preferred_units,
+    }

@@ -57,7 +57,7 @@ export default function makeHumidityChart(selectedYear, selectedMonth) {
     const dots = svg.append("g").selectAll("circle").data(points).join("circle")
       .attr("class", "hci-point")
       .attr("cx", d => x(d.month)).attr("cy", d => y(d.value)).attr("r", 0)
-      .attr("fill", "#fdf8f3").attr("stroke", palette.humidity).attr("stroke-width", 2.2);
+      .attr("fill", "#ffffff").attr("stroke", palette.humidity).attr("stroke-width", 2.2);
     dots.transition().duration(duration).delay((_, i) => i * 30).attr("r", 5);
 
     // 6. Tooltip: hover for details, click to pin.

@@ -27,11 +27,11 @@ export default function makeHciChart(selectedYear, selectedMonth) {
       .attr("y", b => y(Math.min(b.to, 100))).attr("height", b => Math.max(0, y(Math.max(b.from, yMin)) - y(Math.min(b.to, 100))))
       .attr("fill", b => b.fill);
 
-    // Marker for the planner's selected month.
-    if (selectedMonth) {
-      svg.append("line").attr("class", "hci-month-marker")
-        .attr("x1", x(selectedMonth)).attr("x2", x(selectedMonth)).attr("y1", margin.top).attr("y2", height - margin.bottom);
-    }
+    // Dotted vertical guide for each month (same as the humidity chart), so every
+    // point can be matched to its month; the selected month is drawn darker.
+    svg.append("g").selectAll("line").data(d3.range(1, 13)).join("line")
+      .attr("class", m => (m === selectedMonth ? "month-guide is-selected" : "month-guide"))
+      .attr("x1", m => x(m)).attr("x2", m => x(m)).attr("y1", margin.top).attr("y2", height - margin.bottom);
 
     // 3. Axes.
     addMonthAxes(svg, x, y, margin, width, height, "HCI (0–100)", d => d);
@@ -72,7 +72,7 @@ export default function makeHciChart(selectedYear, selectedMonth) {
     const dots = svg.append("g").selectAll("circle").data(points).join("circle")
       .attr("class", "hci-point")
       .attr("cx", d => x(d.month)).attr("cy", d => y(d.hci_mean)).attr("r", 0)
-      .attr("fill", "#fdf8f3").attr("stroke", selectedYear === "all" ? palette.hciAverage : palette.hci).attr("stroke-width", 2.2);
+      .attr("fill", "#ffffff").attr("stroke", selectedYear === "all" ? palette.hciAverage : palette.hci).attr("stroke-width", 2.2);
     dots.transition().duration(duration).delay((_, i) => i * 30).attr("r", 5);
 
     // 6. Tooltip: hover for details, click to pin.

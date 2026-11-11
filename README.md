@@ -2,17 +2,21 @@
 
 A full-stack web application that helps leisure travellers choose **when to visit 15 major European cities**. It puts the three machine-learning models from COS30049 Assignment 2 (regression, classification and clustering) behind a **FastAPI** server. A **React** website, with **D3.js** charts and a D3 map, shows the predictions, ten years of historical weather and live conditions from Open-Meteo.
 
-**Team:** Phyo Khant Kyaw, Bryan, Aydan and Jonathan.
+**Team:** Phyo Khant Kyaw, Bryan Mok Heng Yao, Jonathan Too Kim Ghee and Aydan Pan Jien-Yeo.
 
 ---
 
 ## Features
 
-**Home page**
+The site has four pages, all reachable from the top navigation:
+
+**Home** (`#/`): the hero with a photo slideshow of all 15 destinations (pause button and dots), a four-step **user guide**, and an optional **guided tour**. The tour highlights each feature across the pages; it can be skipped at any time (Skip, ×, or Esc).
+
+**Planner** (`#/planner`)
 - **Travel planner:** pick a city and a month (validated form). *Reveal conditions* runs the models and scrolls to the briefing.
 - **Climate briefing:**
   - expected daily temperature range (regression model)
-  - suitability to travel (classification model, with an explanation based on the Holiday Climate Index)
+  - suitability to travel (classification model, explained using the Holiday Climate Index, Scott et al., 2016)
   - climate character (clustering model)
   - typical rainfall and rainy days
   - comfort score, the city's best months to visit, and what to pack
@@ -34,7 +38,11 @@ A full-stack web application that helps leisure travellers choose **when to visi
   3. **Humidity** profile (line + area)
   4. **HCI** (Holiday Climate Index) over the year, with comfort bands
 
-**Across the app:** responsive layout (desktop, tablet, mobile), input validation on the client and the server, and clear error messages.
+**About** (`#/about`): how the project works (data → processing → models → web app), the three models with their test results, the Holiday Climate Index and its source, data sources and tools, and the team with their roles.
+
+**Export:** *Download briefing (CSV)* and *Print / save as PDF* on the Planner; *↓ PNG* and *↓ SVG* on every chart (the file includes the title, chart and legend).
+
+**Across the app:** EU-inspired blue and white theme, larger text on tablets and phones, responsive layout (desktop, tablet, mobile), input validation on the client and the server, and clear error messages.
 
 ---
 
@@ -72,15 +80,20 @@ frontend/
     data/filtered_europe_cities_countries_4326.geojson   map boundaries (15 countries)
     images/                                              destination photos
   src/
-    App.jsx                 page switching (Home / Map & charts), planner, shared state
+    App.jsx                 page switching (hash routes), navigation, shared state
     main.jsx                React entry point
     styles.css              all styles
     components/
+      HomePage.jsx          hero slideshow, user guide, tour button
+      PlannerPage.jsx       planner form + briefing + live panel
+      AboutPage.jsx         project write-up, models, HCI, data sources, team
+      Tour.jsx              optional guided tour (highlight + steps, skippable)
       Briefing.jsx          climate briefing cards
       LiveConditions.jsx    live Open-Meteo panel
       ExplorePage.jsx       Map & charts page (sidebar, map, insight dock)
       EuropeMap.jsx         D3 map (zoom, pan, tooltips, fly-to-city)
       CountryPortrait.jsx   hero photo card
+      CitySearchSelect.jsx  Planner destination field (type to search, then pick)
       charts/
         ClimateCharts.jsx   chart state: year filters and which chart to show
         D3Chart.jsx         React ↔ D3 bridge (SVG, resizing)
@@ -93,7 +106,9 @@ frontend/
     data/countries.js       city/country metadata (flags, coordinates, notes)
     lib/
       api.js                all Axios calls to the back end
+      useCityBriefing.js    one city + month selection with its results (Planner and Map & charts each have their own)
       useLiveWeather.js     live-weather polling (auto-refresh)
+      exportFiles.js        CSV briefing download and PNG/SVG chart download
       useCountryImage.js    destination photo lookup
   vite.config.js            dev server (port 3000) and /api proxy to FastAPI
 ```
@@ -102,7 +117,7 @@ frontend/
 
 ## Setup and running
 
-You need **Python 3.10+** and **Node.js (LTS)**. Run the back end and the front end in **two separate terminals**.
+You need **Python 3** (tested with 3.15) and **Node.js (LTS)**. `scikit-learn` is pinned to **1.9.1**, the version that saved the Assignment 2 models. Run the back end and the front end in **two separate terminals**.
 
 ### 1. Back end (FastAPI)
 
@@ -162,10 +177,9 @@ Status codes:
 | GET | `/api/health` | Check the server is running |
 | GET | `/api/cities` | List the 15 valid cities |
 | GET | `/api/climate/{city}` | All 120 months (2016–2025) for one city, used by the charts |
-| GET | `/api/climate/{city}/{month}` | One month across all years, plus the average (see note below) |
 | GET | `/api/live-weather/{city}` | Live Open-Meteo conditions |
 | POST | `/api/predictions` | Run the three models for a city and month |
-| PUT | `/api/selection` | Validate a city and month selection (nothing is stored) |
+| PUT | `/api/selection` | Validate the Planner's city and month before predicting (nothing is stored) |
 
 ### `POST /api/predictions`
 Request:
@@ -217,14 +231,20 @@ Example: `/api/live-weather/Rome`. Open-Meteo publishes a new reading every 15 m
 ```
 
 ### `PUT /api/selection`
-Request: `{ "city": "Rome", "month": 7 }`. Response: `{ "message": "Selection is valid and ready to use.", "city": "Rome", "month": 7, "preferred_units": "metric" }`
+Called by the Planner when the user presses *Reveal conditions*, **before** any model runs. If it fails, no prediction is requested.
+
+Request: `{ "city": "rome", "month": 7 }`
+
+Response:
+```json
+{ "message": "Selection is valid and ready to use.", "city": "Rome", "month": 7, "observations": 10, "preferred_units": "metric" }
+```
+Errors (422): `{"city": "Narnia"}` → "No data for Narnia. Choose one of: …"; `{"month": 13}` → "Month: Input should be less than or equal to 12".
 
 ### Other routes
 - `GET /api/health` returns `{ "status": "ok" }`.
 - `GET /api/cities` returns `{ "cities": ["Amsterdam", "Athens", "..."] }`.
-- `GET /api/climate/{city}/{month}` returns `{ "city", "month", "history": [10 yearly rows], "average": {...} }`.
 
-> **Open items:** the website still calls `GET /api/climate/{city}/{month}`, but no longer displays its result, and it does not call `PUT /api/selection` yet. Both are marked with `NOTE` comments in the code.
 
 ---
 
@@ -240,9 +260,11 @@ The models and CSV are loaded once and cached (`lru_cache`), so later requests a
 
 ## Validation and error handling
 
+- **Planner flow:** `PUT /api/selection` validates the city and month on the server first; only if it succeeds does the website call `POST /api/predictions`.
 - **Front end:** the planner checks that a city and a valid month are chosen. The destination search explains when nothing matches. API errors are shown as readable messages.
 - **Back end:** Pydantic validates request bodies (city length, month 1–12). Unknown cities return 422 with the list of valid cities. Missing files return 503, and Open-Meteo failures return 502.
-- **Live data failure** never hides the model results: the live panel shows its own message instead.
+- **Server unreachable / timeout:** every page shows "Can't reach the EuroCast server…" instead of empty or old results, and recovers on the next request.
+- **Live data failure** never hides the model results: the live panel keeps the last reading and says it couldn't update.
 
 ---
 
@@ -256,4 +278,4 @@ The models and CSV are loaded once and cached (`lru_cache`), so later requests a
 
 ## Authors
 
-Phyo Khant Kyaw, Bryan, Aydan and Jonathan — COS30049 Computing Technology Innovation Project.
+Phyo Khant Kyaw, Bryan Mok Heng Yao, Jonathan Too Kim Ghee and Aydan Pan Jien-Yeo — COS30049 Computing Technology Innovation Project.

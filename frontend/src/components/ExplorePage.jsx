@@ -99,7 +99,7 @@ function DestinationSearch({ selectedCity, onSelect }) {
  * and expand into a chart card on demand.
  */
 export default function ExplorePage({
-  geoJson, mapError, selection, portraitImage, result, cityHistory, loading, onSelectCity, onMonthChange,
+  geoJson, mapError, selection, portraitImage, result, cityHistory, loading, error = "", onSelectCity, onMonthChange,
 }) {
   const [activeChart, setActiveChart] = useState(null);
   const chartRef = useRef(null);
@@ -140,6 +140,10 @@ export default function ExplorePage({
         <h1 id="explore-title" className="section-title">
           Choose a destination.<br /><em>Open an insight when you’re curious.</em>
         </h1>
+        <p className="explore-note">
+          <b>Historical data, not a prediction.</b> The map and charts show weather measured in 2016–2025.
+          For a prediction for your trip, use the <a href="#/planner">Planner</a>.
+        </p>
       </header>
 
       <div className="explore-layout">
@@ -168,18 +172,20 @@ export default function ExplorePage({
                   {MONTHS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
                 </select>
               </label>
-              {result && (
+              {/* Server problem: say so clearly instead of showing old or empty results. */}
+              {error && <p className="error" role="alert">{error}</p>}
+              {result && !error && (
                 <dl className="explore-facts">
                   {/* Range = typical daily low (2016–2025 average) to the regression model's predicted daily high. */}
                   <div title="Typical daily low (2016–2025 average) to the model's predicted daily high">
-                    <dt>Expected temperature range</dt>
+                    <dt>Expected temp.</dt>
                     <dd>
                       {result.historical_average?.temp_min_avg_c != null
                         ? `${Math.round(result.historical_average.temp_min_avg_c)}–${Math.round(result.predicted_max_temperature_c)}°C`
                         : `Up to ${result.predicted_max_temperature_c}°C`}
                     </dd>
                   </div>
-                  <div><dt>Suitability to travel</dt><dd>{result.suitability}</dd></div>
+                  <div><dt>Travel suitability</dt><dd>{result.suitability}</dd></div>
                 </dl>
               )}
             </div>
@@ -228,7 +234,9 @@ export default function ExplorePage({
                     <span aria-hidden="true">×</span>
                   </button>
                 </div>
-                {cityHistory.length ? (
+                {error ? (
+                  <p className="error" role="alert">{error}</p>
+                ) : cityHistory.length ? (
                   <ClimateCharts only={activeChart} compact={overlay} cityHistory={cityHistory} city={result?.city ?? selection.city} month={result?.month} />
                 ) : (
                   <p className="charts-empty">Loading the history for this destination…</p>
@@ -242,7 +250,7 @@ export default function ExplorePage({
                     <span className="insight-index">{String(index + 1).padStart(2, "0")}</span>
                     <span className="insight-text">
                       <strong>{chart.title}</strong>
-                      <small>{insights[chart.key] ?? (loading ? "Loading…" : chart.hint)}</small>
+                      <small>{error ? "Unavailable right now" : insights[chart.key] ?? (loading ? "Loading…" : chart.hint)}</small>
                     </span>
                     <span className="insight-arrow" aria-hidden="true">↗</span>
                   </button>

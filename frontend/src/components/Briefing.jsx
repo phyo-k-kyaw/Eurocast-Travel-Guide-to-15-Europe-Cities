@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { briefingRows, downloadCsv, fileSlug } from "../lib/exportFiles";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December"];
@@ -39,7 +40,7 @@ function packingList(avg, high) {
 }
 
 /** The climate briefing shown after "Reveal conditions". */
-export default function Briefing({ result, cityHistory = [] }) {
+export default function Briefing({ result, cityHistory = [], live = null }) {
   const avg = result.historical_average;
   const high = result.predicted_max_temperature_c;
   const low = avg.temp_min_avg_c;
@@ -56,8 +57,37 @@ export default function Briefing({ result, cityHistory = [] }) {
 
   const pack = packingList(avg, high);
 
+  // Warming trend: straight-line fit of each year's average temperature (°C per decade).
+  const trend = useMemo(() => {
+    const years = [...new Set(cityHistory.map(d => d.year))].sort();
+    if (years.length < 5) return null;
+    const points = years.map(year => {
+      const rows = cityHistory.filter(d => d.year === year);
+      return [year, rows.reduce((sum, d) => sum + d.temp_mean_c, 0) / rows.length];
+    });
+    const meanX = points.reduce((s, [x]) => s + x, 0) / points.length;
+    const meanY = points.reduce((s, [, y]) => s + y, 0) / points.length;
+    const slope = points.reduce((s, [x, y]) => s + (x - meanX) * (y - meanY), 0)
+      / points.reduce((s, [x]) => s + (x - meanX) ** 2, 0);
+    return { perDecade: slope * 10, from: years[0], to: years[years.length - 1] };
+  }, [cityHistory]);
+
+  /** Export: the briefing as a CSV file (opens in Excel / Google Sheets). */
+  function downloadBriefing() {
+    const best = ranking && { ...ranking, best: ranking.best.map(m => ({ ...m, name: MONTHS[m.month - 1] })) };
+    downloadCsv(
+      briefingRows({ result, ranking: best, trend, live }),
+      `eurocast-briefing-${fileSlug(result.city)}-${fileSlug(result.month_name)}.csv`,
+    );
+  }
+
   return (
     <>
+      <div className="briefing-actions" role="group" aria-label="Download briefing">
+        <button type="button" className="btn btn-dark btn-sm" onClick={downloadBriefing}>↓ Download briefing (CSV)</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>Print / save as PDF</button>
+      </div>
+
       <div className="metric-grid">
         <article className="metric metric-warm">
           <span className="metric-label">Expected daily temperature</span>
@@ -70,7 +100,9 @@ export default function Briefing({ result, cityHistory = [] }) {
           <strong className="metric-text">{result.suitability}</strong>
           <p className="metric-explain">{SUITABILITY_TEXT[result.suitability]}</p>
           <span className="metric-foot">
-            Classification model · inferred from the Holiday Climate Index (HCI {Math.round(avg.hci_mean)}/100)
+            Classification model · inferred from the Holiday Climate Index (HCI {Math.round(avg.hci_mean)}/100),
+            based on research by{" "}
+            <a href="https://doi.org/10.3390/atmos7060080" target="_blank" rel="noreferrer">Daniel Scott et al. (2016)</a>
           </span>
         </article>
 
@@ -91,6 +123,17 @@ export default function Briefing({ result, cityHistory = [] }) {
           <span className="metric-foot">2016–2025 average for {result.month_name}</span>
         </article>
       </div>
+
+      {trend && trend.perDecade > 0.1 && (
+        <p className="trend-note">
+          <span className="trend-icon" aria-hidden="true">↗</span>
+          <span>
+            <b>Recent years have been warming.</b> {result.city} warmed by about{" "}
+            <b>+{trend.perDecade.toFixed(1)} °C per decade</b> over {trend.from}–{trend.to}, so expect it to be
+            slightly warmer than shown.
+          </span>
+        </p>
+      )}
 
       <div className="briefing-grid">
         <article className="insight-card">

@@ -10,12 +10,12 @@ import * as d3 from "d3";
 /* ---------- Settings: colours, month names and comfort thresholds ---------- */
 
 export const palette = {
-  rainfall: "#e4a4bd",
-  hci: "#b96b8a",
-  hciAverage: "#8f7d74",
-  humidity: "#4f86a0",
-  average: "#8f7d74",
-  selected: "#b96b8a",
+  rainfall: "#9db8f0",
+  hci: "#003399",
+  hciAverage: "#6b7a99",
+  humidity: "#2a8c9e",
+  average: "#6b7a99",
+  selected: "#003399",
 };
 export const duration = 750;
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

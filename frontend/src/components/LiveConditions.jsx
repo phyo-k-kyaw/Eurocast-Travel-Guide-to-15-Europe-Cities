@@ -58,6 +58,7 @@ export default function LiveConditions({ live }) {
         <p className="live-status">
           {checking ? "Checking Open-Meteo…" : `Checked ${since}`} · auto-updates every {LIVE_POLL_MS / 60000} min
           {fresh && <b className="live-new"> · New reading</b>}
+          {error && <b className="live-warn" title={error}> · Couldn’t update — showing the last reading</b>}
         </p>
         <button type="button" className="live-refresh" onClick={refresh} disabled={checking} aria-label="Check live conditions now">
           ↻ Refresh
