@@ -117,11 +117,12 @@ frontend/
 
 ## Setup and running
 
-You need **Python 3** (tested with 3.15) and **Node.js (LTS)**. `scikit-learn` is pinned to **1.9.1**, the version that saved the Assignment 2 models. Run the back end and the front end in **two separate terminals**.
+You need **Python 3** (tested with 3.15) and **Node.js (LTS)**. `scikit-learn` is pinned to **1.9.1**, although the version that saved the Assignment 2 models was 1.3, the newer version works the same way. Run the back end and the front end in **two separate terminals**.
 
 ### 1. Back end (FastAPI)
 
-**Windows PowerShell:**
+**Windows (Command Prompt / CMD):**
+Open a CMD terminal in VS Code (Ctrl + Shift + P → Terminal: Select Default Profile → Command Prompt), then run:
 ```powershell
 cd backend
 python -m venv .venv                                   # first time only
@@ -137,7 +138,9 @@ pip install -r requirements.txt                       # first time only
 uvicorn app.main:app --reload --port 8000
 ```
 
-It's running when you see `Uvicorn running on http://127.0.0.1:8000`. Interactive API docs are at **http://localhost:8000/docs**.
+The virtual environment and dependency installation steps are required only the first time. On subsequent runs, open a terminal, navigate to the backend directory, and run the appropriate Uvicorn command.
+
+The backend is running when you see `Uvicorn running on http://127.0.0.1:8000`. Interactive API docs are at **http://localhost:8000/docs**.
 
 ### 2. Front end (React + Vite)
 
