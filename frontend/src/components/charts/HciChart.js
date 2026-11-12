@@ -26,6 +26,11 @@ export default function makeHciChart(selectedYear, selectedMonth) {
       .attr("x", margin.left).attr("width", width - margin.left - margin.right)
       .attr("y", b => y(Math.min(b.to, 100))).attr("height", b => Math.max(0, y(Math.max(b.from, yMin)) - y(Math.min(b.to, 100))))
       .attr("fill", b => b.fill);
+    // Name each band inside the chart too, so the meaning never depends on colour alone.
+    svg.append("g").attr("class", "hci-band-labels").selectAll("text").data(HCI_BANDS).join("text")
+      .attr("x", width - margin.right - 8).attr("y", b => y(Math.min(b.to, 100)) + 14)
+      .attr("text-anchor", "end").attr("font-size", 11).attr("fill", "#33415f")
+      .text(b => b.label);
 
     // Dotted vertical guide for each month (same as the humidity chart), so every
     // point can be matched to its month; the selected month is drawn darker.

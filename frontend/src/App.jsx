@@ -8,6 +8,7 @@ import { CITY_NAMES } from "./data/countries";
 import { getCities, getEuropeGeoJson } from "./lib/api";
 import useCityBriefing from "./lib/useCityBriefing";
 import useLiveWeather from "./lib/useLiveWeather";
+import { useColourBlindMode } from "./lib/colourMode";
 import useCountryImage from "./lib/useCountryImage";
 import "./styles.css";
 
@@ -40,6 +41,7 @@ export default function App() {
   // Live Open-Meteo conditions for the city in the Planner briefing; polls by itself.
   const live = useLiveWeather(planner.result?.city);
   const [route, setRoute] = useState(routeFromHash);
+  const [colourBlind, setColourBlind] = useColourBlindMode(); // accessibility: colour-blind palette
   const [tourOpen, setTourOpen] = useState(false); // optional guided tour, off until requested
 
   // Switch page when the hash changes, and start each page at the top.
@@ -163,6 +165,16 @@ export default function App() {
             <a href="#/explore" className={route === "explore" ? "is-active" : ""}>Map &amp; charts</a>
             <a href="#/about" className={route === "about" ? "is-active" : ""}>About</a>
           </nav>
+          <button
+            type="button"
+            className={`cvd-toggle${colourBlind ? " is-on" : ""}`}
+            aria-pressed={colourBlind}
+            onClick={() => setColourBlind(on => !on)}
+            title="Colour-blind friendly colours"
+          >
+            <span aria-hidden="true">◐</span>
+            <span className="cvd-text">Colour-blind mode{colourBlind ? ": on" : ""}</span>
+          </button>
           <a className="btn btn-dark btn-sm nav-cta" href="#/planner">Plan a trip</a>
         </div>
       </header>
