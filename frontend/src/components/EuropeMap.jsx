@@ -180,10 +180,32 @@ export default function EuropeMap({ geoJson, selectedCity, onSelect, focusAnchor
     markers
       .append("text")
       .attr("class", "map-label")
-      .attr("x", (entry) => entry.meta.labelDx)
-      .attr("y", (entry) => entry.meta.labelDy)
       .attr("text-anchor", (entry) => (entry.meta.labelDx < 0 ? "end" : "start"))
       .text((entry) => entry.city);
+
+    /**
+     * City labels: about 13px on screen at normal zoom, growing as the user zooms in
+     * (by the square root of the zoom, so 3x zoom gives about 22px), on any screen size.
+     * The map is drawn in a 960-unit-wide picture that the browser shrinks to fit, so the
+     * size is converted from screen pixels to map units first. The label's distance from
+     * its dot grows with the text, so bigger names never cover the dot.
+     */
+    const labels = markers.selectAll(".map-label");
+    let zoomLevel = 1;
+    function sizeLabels() {
+      const unitsPerPixel = width / Math.max(element.clientWidth, 1);
+      const screenPx = 13 * Math.sqrt(zoomLevel);
+      const size = (screenPx * unitsPerPixel) / zoomLevel; // map units inside the zoomed group
+      const gap = size / 10;                               // offsets were designed for 10-unit text
+      labels
+        .style("font-size", `${size}px`)
+        .style("stroke-width", size / 4)
+        .attr("x", (entry) => entry.meta.labelDx * gap)
+        .attr("y", (entry) => entry.meta.labelDy * gap);
+    }
+    sizeLabels();
+    const resizeLabels = new ResizeObserver(sizeLabels);
+    resizeLabels.observe(element);
 
     function paint(selected) {
       countries.classed("is-selected", (feature) => cityForCountryCode(feature.properties.ISO3_CODE) === selected);
@@ -211,7 +233,10 @@ export default function EuropeMap({ geoJson, selectedCity, onSelect, focusAnchor
         view.selectAll(".map-country").style("stroke-width", 0.9 / k);
         view.selectAll(".map-dot").attr("r", 4.5 / k);
         view.selectAll(".map-halo").attr("r", 13 / k);
-        view.selectAll(".map-label").style("font-size", `${10 / k}px`).style("stroke-width", 2.5 / k);
+        zoomLevel = k;
+        sizeLabels();
+        // Zoomed in, there is room to show every city name, not only the selected one.
+        svg.classed("is-zoomed", k >= 1.8);
         hideTooltip();
       });
 
@@ -238,6 +263,7 @@ export default function EuropeMap({ geoJson, selectedCity, onSelect, focusAnchor
     };
 
     return () => {
+      resizeLabels.disconnect();
       d3.select(element).selectAll("*").remove();
       paintRef.current = () => {};
       controls.current = null;

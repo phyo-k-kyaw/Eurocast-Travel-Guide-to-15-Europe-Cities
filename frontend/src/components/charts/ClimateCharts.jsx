@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import D3Chart from "./D3Chart";
 import { ChartLegend, YearSelect } from "./ChartControls";
 import { HCI_BANDS } from "./chartHelpers";
+import { usePaletteVersion } from "../../lib/colourMode";
 import makeHeatmap from "./TemperatureHeatmap";
 import makeRainChart from "./RainfallChart";
 import makeHumidityChart from "./HumidityChart";
@@ -26,6 +27,7 @@ export const CHARTS = [
 
 /** Charts: a shared year-range filter, plus a year picker on each month-based chart. */
 export default function ClimateCharts({ cityHistory = [], city, month, only = null, compact = false }) {
+  usePaletteVersion(); // re-render legends when colour-blind mode changes
   // `only` shows a single chart, larger (used by the Explore page's focus panel).
   const show = key => !only || only === key;
   // `compact` (chart card over the map) keeps charts readable without covering the map.
