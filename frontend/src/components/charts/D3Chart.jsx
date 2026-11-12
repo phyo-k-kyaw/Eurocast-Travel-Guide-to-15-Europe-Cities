@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
 import { downloadChartPng, downloadChartSvg } from "../../lib/exportFiles";
+import { usePaletteVersion } from "../../lib/colourMode";
 
 /** Draw one responsive D3 SVG and recreate it after data, size or option changes. */
 /**
@@ -18,6 +19,7 @@ export default function D3Chart({ title, description, draw, data, height = 270, 
   const host = useRef(null);
   const card = useRef(null);
   const [exportError, setExportError] = useState("");
+  const paletteVersion = usePaletteVersion(); // redraw when colour-blind mode changes
 
   /** Download this chart (title + chart + legend) as a PNG or SVG file. */
   async function exportChart(format) {
@@ -44,7 +46,7 @@ export default function D3Chart({ title, description, draw, data, height = 270, 
     const observer = new ResizeObserver(render);
     observer.observe(host.current);
     return () => observer.disconnect();
-  }, [data, draw, title, height, fill]);
+  }, [data, draw, title, height, fill, paletteVersion]);
   return (
     <section className={`chart-card${wide ? " chart-card--wide" : ""}`} ref={card}>
       <div className="chart-card-head">

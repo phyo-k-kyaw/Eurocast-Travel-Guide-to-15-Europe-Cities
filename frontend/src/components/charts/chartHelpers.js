@@ -33,6 +33,31 @@ export const HCI_BANDS = [
   { from: 60, to: 80, label: "Acceptable (60–79)", fill: "#f8efd9" },
   { from: 0, to: 60, label: "Poor (below 60)", fill: "#f7dede" },
 ];
+/* ---------- Colour-blind mode ----------
+   The objects above are changed IN PLACE, so every chart picks up the new colours on its
+   next redraw without any other code changing. Colour-blind colours come from the
+   Okabe–Ito palette (Okabe and Ito, 2008), which stays distinguishable with the common
+   types of colour blindness; the heatmap switches to "cividis", a colour scale designed
+   for the same purpose. */
+const STANDARD = { palette: { ...palette }, bands: HCI_BANDS.map(band => band.fill) };
+const COLOUR_BLIND = {
+  palette: { rainfall: "#56B4E9", hci: "#0072B2", hciAverage: "#555555", humidity: "#009E73", average: "#555555", selected: "#D55E00" },
+  bands: ["#cfe6f6", "#fbf1b5", "#f8d3b8"],   // very good = light blue, acceptable = light yellow, poor = light orange
+};
+const standardTemp = t => d3.interpolateRdYlBu(1 - t);
+
+/** True while colour-blind mode is on (read by charts that add extra non-colour cues). */
+export let colourBlindMode = false;
+
+/** Switch every chart's colours between the standard and the colour-blind palette. */
+export function setChartColourMode(on) {
+  const set = on ? COLOUR_BLIND : STANDARD;
+  Object.assign(palette, set.palette);
+  HCI_BANDS.forEach((band, i) => { band.fill = set.bands.at(i); });
+  tempColour.interpolator(on ? d3.interpolateCividis : standardTemp);
+  colourBlindMode = on;
+}
+
 export const comfortLabel = hci => (hci >= 80 ? "Very good" : hci >= 60 ? "Acceptable" : "Poor");
 export const signed = value => `${value > 0 ? "+" : ""}${value.toFixed(1)}`;
 

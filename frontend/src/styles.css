@@ -733,7 +733,8 @@ main { padding-top: 80px; }
 }
 .map-marker:hover .map-label,
 .map-marker:focus-visible .map-label,
-.map-marker.is-selected .map-label { opacity: 1; }
+.map-marker.is-selected .map-label,
+.map-stage svg.is-zoomed .map-label { opacity: 1; }
 
 .map-controls {
   position: absolute;
@@ -1968,3 +1969,45 @@ select:disabled { opacity: 0.6; cursor: wait; }
 }
 .live-warn { color: #ffcc00; font-weight: 600; }
 .explore-panel .error, .insight-expanded .error { margin: 10px 0 0; }
+
+/* ------------------------------------------------------------ colour-blind mode */
+.cvd-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  margin-right: 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cvd-toggle:hover { border-color: var(--accent-deep); }
+.cvd-toggle.is-on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.cvd-toggle span[aria-hidden] { font-size: 1rem; }
+@media (max-width: 1080px) { .cvd-text { display: none; } .cvd-toggle { padding: 0 9px; margin-right: 0; } }
+
+/* Colours swapped for the Okabe–Ito palette when colour-blind mode is on. */
+[data-cvd="on"] .legend-swatch--rain { background: #56B4E9; }
+[data-cvd="on"] .legend-swatch--selected { background: #D55E00; }
+[data-cvd="on"] .legend-line,
+[data-cvd="on"] .legend-line--year { border-top-color: #0072B2; }
+[data-cvd="on"] .legend-line--avg { border-top: 2px dashed #555555; }
+[data-cvd="on"] .legend-line--avg-solid { border-top: 2px solid #555555; }
+[data-cvd="on"] .legend-line--faint { border-top: 1.5px solid rgba(0, 114, 178, 0.35); }
+[data-cvd="on"] .legend-line--humidity { border-top: 2.5px solid #009E73; }
+[data-cvd="on"] .legend-line--humidity-faint { border-top: 1.5px solid rgba(0, 158, 115, 0.35); }
+[data-cvd="on"] .chart .humidity-area { fill: rgba(0, 158, 115, 0.14); }
+[data-cvd="on"] .live-pulse { background: #F0E442; }
+[data-cvd="on"] .live-pulse::after { border-color: #F0E442; }
+[data-cvd="on"] .live-warn { color: #F0E442; }
+/* Errors get a warning symbol, so they don't rely on red alone. */
+[data-cvd="on"] .error::before { content: "\26A0  "; }
+[data-cvd="on"] .map-country.is-selected { fill: #E69F00; }
+[data-cvd="on"] .map-marker.is-selected .map-dot { fill: #D55E00; }

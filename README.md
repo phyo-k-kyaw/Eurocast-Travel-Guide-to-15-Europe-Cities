@@ -44,6 +44,8 @@ The site has four pages, all reachable from the top navigation:
 
 **Across the app:** EU-inspired blue and white theme, larger text on tablets and phones, responsive layout (desktop, tablet, mobile), input validation on the client and the server, and clear error messages.
 
+**Accessibility:** a *Colour-blind mode* toggle (◐) in the top bar switches every chart, legend and the map to the Okabe–Ito palette (cividis for the temperature heatmap), adds text labels to the HCI comfort bands and a ⚠ symbol to errors, so nothing relies on red/green alone. The choice is remembered in the browser. Map city names are about 13 px at normal zoom, grow as you zoom in, and all of them show once zoomed in.
+
 ---
 
 ## Tech stack
