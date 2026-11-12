@@ -28,12 +28,17 @@ function mainlandPoints(geoJson) {
  * Country shapes and city markers both select a destination; the map supports
  * zoom, pan, hover tooltips, keyboard selection and a reset control.
  */
-export default function EuropeMap({ geoJson, selectedCity, onSelect }) {
+/** Zoom level used when the map flies to a selected city. */
+const FOCUS_SCALE = 3;
+
+export default function EuropeMap({ geoJson, selectedCity, onSelect, focusAnchor = { x: 0.5, y: 0.5 } }) {
   const host = useRef(null);
   const controls = useRef(null);
   const selectRef = useRef(onSelect);
   const selectedRef = useRef(selectedCity);
   const paintRef = useRef(() => {});
+  const previousCity = useRef(selectedCity);
+  const focused = useRef(false); // true while the view is zoomed onto a chosen city
 
   selectRef.current = onSelect;
   selectedRef.current = selectedCity;
@@ -194,9 +199,11 @@ export default function EuropeMap({ geoJson, selectedCity, onSelect }) {
         [0, 0],
         [width, height],
       ])
+      // A little slack around the map so a city near the edge can still be moved
+      // clear of the chart card when the view is zoomed onto it.
       .translateExtent([
-        [0, 0],
-        [width, height],
+        [-width * 0.25, -height * 0.25],
+        [width * 1.25, height * 1.25],
       ])
       .on("zoom", (event) => {
         const k = event.transform.k;
@@ -213,7 +220,21 @@ export default function EuropeMap({ geoJson, selectedCity, onSelect }) {
     controls.current = {
       zoomIn: () => svg.transition().duration(450).call(zoom.scaleBy, 1.5),
       zoomOut: () => svg.transition().duration(450).call(zoom.scaleBy, 1 / 1.5),
-      reset: () => svg.transition().duration(550).call(zoom.transform, d3.zoomIdentity),
+      reset: () => {
+        focused.current = false;
+        svg.transition().duration(550).call(zoom.transform, d3.zoomIdentity);
+      },
+      /** Fly to a city, placing it at `anchor` (fractions of the map width/height). */
+      focus: (city, anchor) => {
+        const entry = cityEntries.find((item) => item.city === city);
+        if (!entry) return;
+        const [px, py] = entry.point;
+        const target = d3.zoomIdentity
+          .translate(anchor.x * width - FOCUS_SCALE * px, anchor.y * height - FOCUS_SCALE * py)
+          .scale(FOCUS_SCALE);
+        focused.current = true;
+        svg.transition().duration(900).ease(d3.easeCubicInOut).call(zoom.transform, target);
+      },
     };
 
     return () => {
@@ -225,7 +246,17 @@ export default function EuropeMap({ geoJson, selectedCity, onSelect }) {
 
   useEffect(() => {
     paintRef.current(selectedCity);
-  }, [selectedCity]);
+    // Zoom onto a city the user chooses (not the automatic first selection on page load).
+    if (previousCity.current && selectedCity && selectedCity !== previousCity.current) {
+      controls.current?.focus(selectedCity, focusAnchor);
+    }
+    previousCity.current = selectedCity;
+  }, [selectedCity]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // When the chart card opens or closes, move a zoomed-in city out from under it.
+  useEffect(() => {
+    if (focused.current && selectedCity) controls.current?.focus(selectedCity, focusAnchor);
+  }, [focusAnchor.x, focusAnchor.y]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="map-shell">
