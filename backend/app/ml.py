@@ -108,7 +108,7 @@ def predict(city: str, month: int) -> dict[str, Any]:
         # During normal use with all three .joblib files present this branch never runs.
         response["model_status"] = "models_not_loaded"
         response["setup_message"] = str(exc)
-        response["predicted_max_temperature_c"] = features["temp_max_avg_c"]
+        response["predicted_max_temperature_c"] = round(float(features["temp_max_avg_c"]), 1)
         response["suitability"] = suitability_from_hci(features["hci_mean"])
         response["cluster"] = {"id": None, "name": "Model file required"}
     return response
