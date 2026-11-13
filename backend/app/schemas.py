@@ -15,10 +15,12 @@ class Selection(BaseModel):
     city: str = Field(min_length=2, max_length=60, examples=["Rome"])  # 2–60 characters
     month: int = Field(ge=1, le=12, examples=[7])                       # 1 = January … 12 = December
 
-    @field_validator("city")
+    @field_validator("city", mode="before")  # "before": trim first, so the 2–60 rule checks the trimmed name
     @classmethod
-    def normalise_city(cls, value: str) -> str:
+    def normalise_city(cls, value):
         """Trim spaces around the name and reject a city made only of spaces."""
+        if not isinstance(value, str):
+            return value  # let Pydantic report the wrong type
         cleaned = value.strip()
         if not cleaned:
             raise ValueError("City is required.")
